@@ -24,9 +24,8 @@ SERVER_URL="${SECARMA_SERVER_URL:-https://mon-api.secarma.com}"
 REPO="Secarma-act/secarma-agent"
 VERSION_URL="https://raw.githubusercontent.com/${REPO}/refs/heads/main/VERSION.md"
 
-# The binary lives in a dedicated, service-writable directory (not /usr/bin) so the
-# agent can replace itself for self-update while ProtectSystem=strict keeps the rest of
-# the filesystem read-only.
+# The binary lives in a dedicated directory (not /usr/bin) so the agent can replace
+# itself for self-update without touching distro-managed paths.
 BIN_DIR="/opt/secarma-agent"
 BIN_PATH="$BIN_DIR/secarma-agent"
 CONFIG_DIR="/etc/secarma-agent"
@@ -69,7 +68,7 @@ if [ -z "$version" ]; then
 fi
 log "version: $version, arch: $arch"
 
-bin_url="${SECARMA_BINARY_URL:-https://github.com/${REPO}/releases/download/v${version}/secarma-agent-${version}-linux-${arch}}"
+bin_url="${SECARMA_BINARY_URL:-https://github.com/${REPO}/releases/download/${version}/secarma-agent-${version}-linux-${arch}}"
 
 # --- Download + verify ----------------------------------------------------------
 log "downloading $bin_url"
@@ -115,12 +114,9 @@ ExecStart=$BIN_PATH -config $CONFIG_FILE
 Restart=always
 RestartSec=10
 StateDirectory=secarma-agent
-# State dir + the binary dir are writable so the agent can buffer, cache, and
-# self-update; everything else stays read-only under ProtectSystem=strict.
-ReadWritePaths=$STATE_DIR $BIN_DIR
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=read-only
+# Patch actuation (Tier 2) installs OS packages, so the agent needs write access to the
+# whole system; ProtectSystem/ProtectHome/NoNewPrivileges would block that and are
+# intentionally omitted. PrivateTmp is kept (compatible with apt/dnf).
 PrivateTmp=true
 
 [Install]
